@@ -1,0 +1,948 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>たい焼きフィルター</title>
+    <style>
+      * { box-sizing: border-box; }
+      :root {
+        --bg: #17120e;
+        --panel: #231b14;
+        --panel2: #2b2118;
+        --line: #43331f;
+        --text: #f4e9d8;
+        --muted: #c9b299;
+        --amber: #eda83e;
+        --amber2: #c97b26;
+        --red: #d95f38;
+        --teal: #2e6f6a;
+        --beat: 1.02s;
+      }
+      html { background: var(--bg); }
+      body {
+        margin: 0;
+        background:
+          radial-gradient(900px 500px at 15% -10%, rgba(237,168,62,.14), transparent 60%),
+          radial-gradient(700px 500px at 105% 0%, rgba(46,111,106,.16), transparent 55%),
+          var(--bg);
+        color: var(--text);
+        font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", "Noto Sans JP", sans-serif;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      button, select, input { font: inherit; }
+      button { min-height: 2.5rem; cursor: pointer; }
+      .wrap { max-width: 1280px; margin: 0 auto; padding: 18px 18px 40px; }
+      header { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 20px; margin: 4px 0 16px; }
+      h1 {
+        font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif;
+        font-size: clamp(1.7rem, 4vw, 2.6rem);
+        margin: 0; letter-spacing: .04em; line-height: 1.15;
+      }
+      h1 .fish { color: var(--amber); }
+      .lede { margin: 0; color: var(--muted); max-width: 44rem; line-height: 1.7; font-size: .95rem; }
+      .lede a { color: var(--amber); }
+      .layout { display: grid; grid-template-columns: minmax(0, 1fr) 350px; gap: 18px; align-items: start; }
+      @media (max-width: 920px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+
+      .stage-card {
+        background: #0d0a07; border: 1px solid var(--line); border-radius: 18px;
+        padding: 10px; box-shadow: 0 24px 60px rgba(0,0,0,.45);
+      }
+      .stage { position: relative; border-radius: 12px; overflow: hidden; background: #000; touch-action: none; }
+      .stage canvas { display: block; width: 100%; height: auto; }
+      .tag {
+        position: absolute; top: 10px; padding: 4px 10px; border-radius: 999px;
+        background: rgba(10,7,4,.72); color: #ffe9c4; font-size: .8rem; font-weight: 700;
+        pointer-events: none; letter-spacing: .06em;
+      }
+      .tag.left { left: 10px; } .tag.right { right: 10px; color: var(--amber); }
+      .divider {
+        position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px;
+        background: var(--amber); box-shadow: 0 0 12px rgba(237,168,62,.8); pointer-events: none;
+      }
+      .divider::after {
+        content: "◂ ▸"; position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);
+        background: var(--amber); color: #2a1a05; font-size: .72rem; font-weight: 900;
+        padding: 5px 8px; border-radius: 999px; white-space: nowrap;
+      }
+      .hidden { display: none !important; }
+      .statusbar {
+        display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center;
+        padding: 10px 4px 2px; color: var(--muted); font-size: .85rem;
+      }
+      .pill {
+        display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px;
+        border: 1px solid var(--line); border-radius: 999px; background: var(--panel);
+        color: var(--text); font-weight: 700;
+      }
+      .beatdot {
+        width: 10px; height: 10px; border-radius: 50%; background: var(--red);
+        animation: beat var(--beat) ease-in-out infinite;
+      }
+      @keyframes beat { 0%,100% { transform: scale(.72); opacity:.55; } 18% { transform: scale(1.25); opacity:1; } 36% { transform: scale(.85); } 52% { transform: scale(1.1); opacity:1; } }
+      @media (prefers-reduced-motion: reduce) { .beatdot { animation: none; } }
+      .err { color: #ffb59d; }
+
+      .panel {
+        background: linear-gradient(180deg, var(--panel2), var(--panel));
+        border: 1px solid var(--line); border-radius: 18px; padding: 16px;
+        display: flex; flex-direction: column; gap: 18px;
+      }
+      .group h2 {
+        margin: 0 0 10px; font-size: .82rem; letter-spacing: .14em; color: var(--amber);
+        font-weight: 900;
+      }
+      .btnrow { display: flex; flex-wrap: wrap; gap: 8px; }
+      .btn {
+        border: 1px solid var(--line); background: #171008; color: var(--text);
+        border-radius: 12px; padding: 8px 14px; font-weight: 700; font-size: .92rem;
+        transition: border-color .15s, background .15s, transform .1s;
+      }
+      .btn:hover { border-color: var(--amber2); }
+      .btn:active { transform: translateY(1px); }
+      .btn.primary { background: linear-gradient(180deg, #f2b24c, #d98a2b); color: #2a1a05; border-color: #f2b24c; }
+      .btn.active { background: var(--amber); color: #2a1a05; border-color: var(--amber); }
+      .btn.recording { background: var(--red); border-color: var(--red); color: #fff; }
+      .btn:disabled { opacity: .45; cursor: not-allowed; }
+      .segmented { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+      .segmented .btn { padding: 8px 4px; font-size: .88rem; }
+      .preset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+      .preset { text-align: left; line-height: 1.35; }
+      .preset small { display: block; color: var(--muted); font-weight: 500; font-size: .74rem; margin-top: 2px; }
+      .preset.active small { color: #5b3c10; }
+
+      .slider { margin: 12px 0; }
+      .slider .row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+      .slider label { font-weight: 700; font-size: .92rem; }
+      .slider output { font-variant-numeric: tabular-nums; color: var(--amber); font-weight: 900; white-space: nowrap; }
+      .slider .hint { color: var(--muted); font-size: .78rem; line-height: 1.55; margin-top: 2px; }
+      input[type="range"] { width: 100%; height: 36px; accent-color: var(--amber); margin: 0; cursor: pointer; }
+      .bandline {
+        display: flex; align-items: center; gap: 10px; margin-top: 6px;
+        background: #171008; border: 1px solid var(--line); border-radius: 12px; padding: 9px 12px;
+        font-size: .85rem; color: var(--muted);
+      }
+      .bandline b { color: var(--text); font-variant-numeric: tabular-nums; }
+      select {
+        min-height: 2.5rem; border-radius: 10px; border: 1px solid var(--line);
+        background: #171008; color: var(--text); padding: 6px 10px; font-weight: 700;
+      }
+      .checkrow { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; }
+      .checkrow label { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; font-weight: 700; cursor: pointer; }
+      .checkrow input { width: 20px; height: 20px; accent-color: var(--amber); }
+      .dl { color: var(--amber); font-weight: 900; padding: 8px 2px; display: inline-block; }
+
+      .notes { margin-top: 18px; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+      .note {
+        background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px;
+      }
+      .note h3 { margin: 0 0 8px; font-family: "Hiragino Mincho ProN", "Yu Mincho", serif; font-size: 1.05rem; }
+      .note p, .note li { color: var(--muted); line-height: 1.75; font-size: .9rem; }
+      .note p { margin: 0; } .note ul { margin: 0; padding-left: 1.2em; }
+      .flow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; font-size: .8rem; font-weight: 700; }
+      .flow span { background: #171008; border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; }
+      .flow i { color: var(--amber); font-style: normal; }
+      .note a { color: var(--amber); }
+      footer { color: var(--muted); font-size: .82rem; margin-top: 22px; line-height: 1.7; }
+      footer a { color: var(--amber); }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <h1>たい焼き<span class="fish">フィルター</span></h1>
+        <p class="lede">
+          目に見えない微小な動きと色の変化を増幅する Eulerian Video Magnification を、カメラ映像にリアルタイムでかけます。
+          焼きたてのたい焼きを固定して映すと、鼓動するように膨らんで見えるはずです。まずは下のデモたい焼き（1.0&nbsp;Hzでごく微かに膨張中）で、左の原映像と右の増幅映像を見比べてみてください。
+        </p>
+      </header>
+
+      <div class="layout">
+        <section class="stage-card" aria-label="映像">
+          <div class="stage" id="stage">
+            <canvas id="gl" width="640" height="480"></canvas>
+            <span class="tag left" id="tagLeft">原映像</span>
+            <span class="tag right" id="tagRight">増幅 ×30</span>
+            <div class="divider" id="divider" style="left:50%"></div>
+          </div>
+          <div class="statusbar">
+            <span class="pill"><span class="beatdot" aria-hidden="true"></span><span id="sourceName">デモたい焼き</span></span>
+            <span id="fpsInfo">— fps</span>
+            <span id="resInfo">640×480 で処理中</span>
+            <span id="warmInfo">フィルター安定</span>
+            <span class="err" id="errInfo" role="alert"></span>
+          </div>
+        </section>
+
+        <aside class="panel" aria-label="コントロール">
+          <div class="group">
+            <h2>入力</h2>
+            <div class="btnrow">
+              <button class="btn primary" id="camBtn" type="button">カメラを開始</button>
+              <button class="btn" id="flipBtn" type="button" disabled>前面／背面を切替</button>
+              <button class="btn" id="fileBtn" type="button">動画ファイルを開く</button>
+              <button class="btn" id="demoBtn" type="button">デモに戻す</button>
+              <input type="file" id="fileInput" accept="video/*" class="hidden" />
+            </div>
+            <div class="slider hidden" id="demoFreqWrap">
+              <div class="row"><label for="demoFreq">デモたい焼きの膨張周波数</label><output id="demoFreqOut">1.00 Hz</output></div>
+              <input type="range" id="demoFreq" min="0.2" max="2.5" step="0.05" value="1" />
+              <div class="hint">原映像ではほぼ見えない膨張です。増幅帯域をここに合わせると大きく跳ねます。</div>
+            </div>
+          </div>
+
+          <div class="group">
+            <h2>プリセット</h2>
+            <div class="preset-grid" id="presets">
+              <button class="btn preset active" type="button" data-preset="taiyaki">たい焼きの鼓動<small>α=40 ／ 0.8–1.2 Hz（元記事に近い設定）</small></button>
+              <button class="btn preset" type="button" data-preset="pulse">脈・血色<small>α=60 ／ 0.8–1.8 Hz</small></button>
+              <button class="btn preset" type="button" data-preset="breath">呼吸・ゆるい揺れ<small>α=20 ／ 0.12–0.5 Hz</small></button>
+              <button class="btn preset" type="button" data-preset="wild">活きのいいやつ<small>α=85 ／ 0.5–2.5 Hz</small></button>
+            </div>
+          </div>
+
+          <div class="group">
+            <h2>増幅パラメータ</h2>
+            <div class="slider">
+              <div class="row"><label for="alpha">増幅率 α</label><output id="alphaOut">40</output></div>
+              <input type="range" id="alpha" min="0" max="100" step="1" value="40" />
+              <div class="hint">上げるほど跳ねますが、ノイズと二重像も増えます。</div>
+            </div>
+            <div class="slider">
+              <div class="row"><label for="lowHz">帯域の下限</label><output id="lowOut">0.80 Hz</output></div>
+              <input type="range" id="lowHz" min="0.05" max="3" step="0.05" value="0.8" />
+            </div>
+            <div class="slider">
+              <div class="row"><label for="highHz">帯域の上限</label><output id="highOut">1.20 Hz</output></div>
+              <input type="range" id="highHz" min="0.1" max="5" step="0.05" value="1.2" />
+            </div>
+            <div class="bandline"><span class="beatdot" aria-hidden="true"></span><span>中心 <b id="centerHz">0.98 Hz</b>（<b id="bpm">59</b> 回／分）を狙っています</span></div>
+            <div class="slider">
+              <div class="row"><label for="lambdaC">細部ノイズ抑制 λ<sub>c</sub></label><output id="lambdaOut">160</output></div>
+              <input type="range" id="lambdaC" min="0" max="600" step="10" value="160" />
+              <div class="hint">細かい空間成分ほど増幅を弱める境目。ざらつくときは上げてください。</div>
+            </div>
+          </div>
+
+          <div class="group">
+            <h2>表示</h2>
+            <div class="segmented" role="group" aria-label="表示モード">
+              <button class="btn active" type="button" data-view="compare">比較</button>
+              <button class="btn" type="button" data-view="filter">フィルター</button>
+              <button class="btn" type="button" data-view="band">変化成分</button>
+            </div>
+            <div class="checkrow" style="margin-top:8px">
+              <label><input type="checkbox" id="mirror" /> 左右反転</label>
+              <label>処理解像度
+                <select id="resSel">
+                  <option value="480">480（軽い）</option>
+                  <option value="640" selected>640</option>
+                  <option value="960">960（重い）</option>
+                </select>
+              </label>
+            </div>
+          </div>
+
+          <div class="group">
+            <h2>記録</h2>
+            <div class="btnrow">
+              <button class="btn" id="snapBtn" type="button">写真を保存</button>
+              <button class="btn" id="recBtn" type="button">録画を開始</button>
+              <button class="btn" id="resetBtn" type="button">フィルターをリセット</button>
+            </div>
+            <a class="dl hidden" id="recLink" download="taiyaki-filter.webm">録画をダウンロード</a>
+          </div>
+        </aside>
+      </div>
+
+      <div class="notes">
+        <section class="note">
+          <h3>うまく「生きて」見せるコツ</h3>
+          <ul>
+            <li>カメラは三脚などで完全に固定する。手持ちの揺れが一番大きく増幅されます。</li>
+            <li>明るい場所で撮る。暗いとセンサーノイズがざわざわ動きます。</li>
+            <li>たい焼きは焼きたて（トースター3分）が本命。冷凍の仮死状態では動きません。</li>
+            <li>自動露出・オートフォーカスが暴れると画面全体が脈打ちます。可能なら固定を。</li>
+            <li>開始直後の数秒はフィルターが安定するまで大きく揺れます。</li>
+          </ul>
+        </section>
+        <section class="note">
+          <h3>仕組み</h3>
+          <p>
+            元記事のオフライン処理（時間方向FFT）に対し、こちらは因果的なIIRバンドパス（速いローパスと遅いローパスの差）で
+            1フレームごとに処理するリアルタイム版です。空間方向はLaplacianピラミッドに分解し、
+            最も細かい成分と最も粗い成分は増幅しません。
+          </p>
+          <div class="flow">
+            <span>映像</span><i>→</i><span>空間ピラミッド</span><i>→</i><span>時間バンドパス</span><i>→</i><span>増幅</span><i>→</i><span>再構成</span>
+          </div>
+        </section>
+        <section class="note">
+          <h3>元ネタ</h3>
+          <p>
+            Zennの記事「<a href="https://zenn.dev/saku3/articles/1635e1c55c01b6" target="_blank" rel="noopener">たい焼きを見る</a>」（Sakuさん）で紹介されていた
+            Eulerian Video Magnification（SIGGRAPH 2012）を、ブラウザのWebGLでリアルタイム化したものです。
+            プリセット「たい焼きの鼓動」は記事の α=50・0.8–1.2&nbsp;Hz に近い設定です。
+          </p>
+        </section>
+      </div>
+
+      <footer>カメラ映像はこのページの中だけで処理され、どこにも送信されません。録画・写真は端末に保存されます。</footer>
+    </div>
+
+    <video id="video" playsinline muted loop class="hidden"></video>
+
+    <script>
+    (function () {
+      "use strict";
+      var $ = function (id) { return document.getElementById(id); };
+      var canvas = $("gl"), stage = $("stage"), divider = $("divider");
+      var video = $("video");
+      var gl = canvas.getContext("webgl2", { preserveDrawingBuffer: true, antialias: false });
+      if (!gl) {
+        $("errInfo").textContent = "WebGL2 が使えないため表示できません。";
+        return;
+      }
+      var floatOK = !!gl.getExtension("EXT_color_buffer_float");
+      var ENC = floatOK ? 0 : 1; // 1 = RGBA8 に符号付き値をエンコードするフォールバック
+
+      // ---------- shaders ----------
+      var VS = "#version 300 es\nlayout(location=0) in vec2 p; out vec2 uv;\nvoid main(){ uv = p*0.5+0.5; gl_Position = vec4(p,0.,1.); }";
+      var HEAD = "#version 300 es\nprecision highp float; in vec2 uv; uniform float uEnc;\n" +
+        "vec3 enc(vec3 v){ return uEnc>0.5 ? v*0.25+0.5 : v; }\n" +
+        "vec3 dec(vec3 c){ return uEnc>0.5 ? (c-0.5)*4.0 : c; }\n";
+      var FS_DOWN = HEAD +
+        "uniform sampler2D t0; uniform vec2 uOff; layout(location=0) out vec4 o;\n" +
+        "void main(){ vec3 s = vec3(0.);\n" +
+        " s += texture(t0, uv+uOff*vec2(-1.,-1.)).rgb; s += 2.*texture(t0, uv+uOff*vec2(0.,-1.)).rgb; s += texture(t0, uv+uOff*vec2(1.,-1.)).rgb;\n" +
+        " s += 2.*texture(t0, uv+uOff*vec2(-1.,0.)).rgb; s += 4.*texture(t0, uv).rgb; s += 2.*texture(t0, uv+uOff*vec2(1.,0.)).rgb;\n" +
+        " s += texture(t0, uv+uOff*vec2(-1.,1.)).rgb; s += 2.*texture(t0, uv+uOff*vec2(0.,1.)).rgb; s += texture(t0, uv+uOff*vec2(1.,1.)).rgb;\n" +
+        " o = vec4(s/16., 1.); }";
+      var FS_LAP = HEAD +
+        "uniform sampler2D t0; uniform sampler2D t1; layout(location=0) out vec4 o;\n" +
+        "void main(){ o = vec4(enc(texture(t0,uv).rgb - texture(t1,uv).rgb), 1.); }";
+      var FS_TEMP = HEAD +
+        "uniform sampler2D tLap; uniform sampler2D tA; uniform sampler2D tB;\n" +
+        "uniform float aHigh; uniform float aLow; uniform float uNorm; uniform float uAlpha;\n" +
+        "layout(location=0) out vec4 oAmp; layout(location=1) out vec4 oA; layout(location=2) out vec4 oB;\n" +
+        "void main(){\n" +
+        " vec3 x = dec(texture(tLap,uv).rgb);\n" +
+        " vec3 A = dec(texture(tA,uv).rgb); vec3 B = dec(texture(tB,uv).rgb);\n" +
+        " A += aHigh*(x-A); B += aLow*(x-B);\n" +
+        " vec3 band = (A-B)*uNorm;\n" +
+        " oAmp = vec4(enc(x + uAlpha*band), 1.);\n" +
+        " oA = vec4(enc(A), 1.); oB = vec4(enc(B), 1.); }";
+      var FS_RECON = HEAD +
+        "uniform sampler2D tNext; uniform sampler2D tContrib; uniform sampler2D tLap;\n" +
+        "uniform float uBase; uniform float uBandMode; uniform float uIsAmp;\n" +
+        "layout(location=0) out vec4 o;\n" +
+        "void main(){\n" +
+        " if (uBase > 0.5) { o = vec4(uBandMode>0.5 ? vec3(0.5) : texture(tNext,uv).rgb, 1.); return; }\n" +
+        " vec3 contrib;\n" +
+        " if (uBandMode > 0.5) contrib = uIsAmp>0.5 ? dec(texture(tContrib,uv).rgb) - dec(texture(tLap,uv).rgb) : vec3(0.);\n" +
+        " else contrib = dec(texture(tContrib,uv).rgb);\n" +
+        " o = vec4(texture(tNext,uv).rgb + contrib, 1.); }";
+      var FS_DISP = HEAD +
+        "uniform sampler2D tOut; uniform sampler2D tSrc; uniform float uSplit; uniform float uMirror;\n" +
+        "layout(location=0) out vec4 o;\n" +
+        "void main(){\n" +
+        " vec2 suv = vec2(uMirror>0.5 ? 1.-uv.x : uv.x, uv.y);\n" +
+        " vec3 c = (uSplit >= 0. && uv.x < uSplit) ? texture(tSrc,suv).rgb : texture(tOut,suv).rgb;\n" +
+        " o = vec4(c, 1.); }";
+
+      function makeProg(fs) {
+        function sh(type, src) {
+          var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+          if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+          return s;
+        }
+        var p = gl.createProgram();
+        gl.attachShader(p, sh(gl.VERTEX_SHADER, VS));
+        gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs));
+        gl.linkProgram(p);
+        if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+        var u = {};
+        var n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+        for (var i = 0; i < n; i++) { var info = gl.getActiveUniform(p, i); u[info.name] = gl.getUniformLocation(p, info.name); }
+        return { prog: p, u: u };
+      }
+      var P_DOWN = makeProg(FS_DOWN), P_LAP = makeProg(FS_LAP), P_TEMP = makeProg(FS_TEMP),
+          P_RECON = makeProg(FS_RECON), P_DISP = makeProg(FS_DISP);
+
+      var vao = gl.createVertexArray();
+      gl.bindVertexArray(vao);
+      var vbo = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      var fbo = gl.createFramebuffer();
+
+      function makeTex(w, h) {
+        var t = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        if (floatOK) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+        else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        return { tex: t, w: w, h: h };
+      }
+      function bindTex(unit, tex) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, tex); }
+      function drawTo(targets) {
+        // targets: array of tex objects (MRT) or null for screen
+        gl.bindFramebuffer(gl.FRAMEBUFFER, targets ? fbo : null);
+        if (targets) {
+          var bufs = [];
+          for (var i = 0; i < targets.length; i++) {
+            gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, targets[i].tex, 0);
+            bufs.push(gl.COLOR_ATTACHMENT0 + i);
+          }
+          // MRTで使った残りのアタッチメントを外す（サイズ不一致でFBOが不完全になるため）
+          for (var j = targets.length; j < 3; j++) {
+            gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + j, gl.TEXTURE_2D, null, 0);
+          }
+          gl.drawBuffers(bufs);
+          gl.viewport(0, 0, targets[0].w, targets[0].h);
+        } else {
+          gl.viewport(0, 0, canvas.width, canvas.height);
+        }
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+      function clearTex(t, v) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t.tex, 0);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + 1, gl.TEXTURE_2D, null, 0);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + 2, gl.TEXTURE_2D, null, 0);
+        gl.drawBuffers([gl.COLOR_ATTACHMENT0]);
+        gl.viewport(0, 0, t.w, t.h);
+        gl.clearColor(v, v, v, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+      }
+
+      // ---------- state ----------
+      var LEVELS = 4;
+      var params = { alpha: 40, low: 0.8, high: 1.2, lambdaC: 160 };
+      var view = "compare", split = 0.5, mirror = false;
+      var sourceType = "demo"; // demo | camera | file
+      var facing = "environment";
+      var stream = null, fileURL = null;
+      var pyr = null; // {W,H,G[],Lap[],Amp[],R[],A[][],B[][],stateIdx}
+      var srcTex = null, srcW = 0, srcH = 0;
+      var dtEMA = 1 / 30, lastT = 0, fpsEMA = 0, lastVideoTime = -1;
+      var resetAt = performance.now(), prewarmed = false, pendingWarmup = 0;
+      var demoPhase = 0, demoFreq = 1.0;
+
+      // demo source canvas
+      var demoCanvas = document.createElement("canvas");
+      demoCanvas.width = 960; demoCanvas.height = 720;
+      var dctx = demoCanvas.getContext("2d");
+
+      function drawTaiyaki(phase) {
+        var c = dctx, W = 960, H = 720;
+        var pulse = Math.sin(phase);
+        var bg = c.createLinearGradient(0, 0, 0, H);
+        bg.addColorStop(0, "#27555a"); bg.addColorStop(1, "#17363b");
+        c.fillStyle = bg; c.fillRect(0, 0, W, H);
+        // plate
+        c.save();
+        c.fillStyle = "rgba(0,0,0,.35)";
+        c.beginPath(); c.ellipse(490, 470, 360, 105, 0, 0, Math.PI * 2); c.fill();
+        var plate = c.createRadialGradient(480, 430, 60, 480, 450, 380);
+        plate.addColorStop(0, "#f7ecd9"); plate.addColorStop(0.75, "#e8d7ba"); plate.addColorStop(1, "#c9ae83");
+        c.fillStyle = plate;
+        c.beginPath(); c.ellipse(480, 450, 365, 112, 0, 0, Math.PI * 2); c.fill();
+        c.strokeStyle = "rgba(160,120,70,.55)"; c.lineWidth = 4;
+        c.beginPath(); c.ellipse(480, 450, 300, 86, 0, 0, Math.PI * 2); c.stroke();
+        c.restore();
+
+        c.save();
+        c.translate(475, 355);
+        c.scale(0.92, 0.92);
+        // ごく微かな膨張（原映像ではほぼ見えない）
+        c.scale(1 + 0.0011 * pulse, 1 + 0.0017 * pulse);
+        c.rotate(-0.04);
+
+        function bodyPath() {
+          c.beginPath();
+          c.moveTo(-285, 10);
+          c.bezierCurveTo(-285, -105, -165, -168, -30, -160);
+          c.bezierCurveTo(95, -152, 185, -95, 215, -38);
+          c.bezierCurveTo(228, -12, 228, 18, 212, 48);
+          c.bezierCurveTo(175, 118, 80, 158, -40, 156);
+          c.bezierCurveTo(-175, 154, -285, 112, -285, 10);
+          c.closePath();
+        }
+        // tail
+        var tailGrad = c.createLinearGradient(180, 0, 360, 0);
+        tailGrad.addColorStop(0, "#c97b2e"); tailGrad.addColorStop(1, "#9c551f");
+        c.fillStyle = tailGrad;
+        c.beginPath();
+        c.moveTo(195, -55);
+        c.bezierCurveTo(265, -118, 330, -138, 355, -128);
+        c.bezierCurveTo(338, -70, 338, 62, 352, 128);
+        c.bezierCurveTo(318, 140, 258, 112, 198, 58);
+        c.bezierCurveTo(222, 18, 220, -20, 195, -55);
+        c.closePath(); c.fill();
+        c.strokeStyle = "rgba(110,58,18,.65)"; c.lineWidth = 5; c.stroke();
+        // tail ridges
+        c.strokeStyle = "rgba(110,58,18,.4)"; c.lineWidth = 6; c.lineCap = "round";
+        for (var i = -2; i <= 2; i++) {
+          c.beginPath(); c.moveTo(238, i * 26); c.quadraticCurveTo(295, i * 34, 338, i * 46); c.stroke();
+        }
+        // body
+        var bodyGrad = c.createRadialGradient(-90, -70, 60, 0, 0, 360);
+        bodyGrad.addColorStop(0, "#e8a44c"); bodyGrad.addColorStop(0.55, "#d1822f"); bodyGrad.addColorStop(1, "#a55c20");
+        bodyPath(); c.fillStyle = bodyGrad; c.fill();
+        // 血色の微変化
+        bodyPath(); c.fillStyle = "rgba(255,110,40," + (0.025 + 0.025 * pulse).toFixed(4) + ")"; c.fill();
+        bodyPath(); c.strokeStyle = "rgba(110,58,18,.7)"; c.lineWidth = 6; c.stroke();
+        // scales
+        c.save(); bodyPath(); c.clip();
+        c.strokeStyle = "rgba(130,70,22,.5)"; c.lineWidth = 5;
+        for (var row = 0; row < 5; row++) {
+          for (var col = 0; col < 6; col++) {
+            var x = -120 + col * 62 + (row % 2) * 30, y = -95 + row * 48;
+            c.beginPath(); c.arc(x, y, 34, Math.PI * 0.15, Math.PI * 0.85); c.stroke();
+          }
+        }
+        // dorsal shading
+        c.fillStyle = "rgba(120,62,18,.18)";
+        c.beginPath(); c.ellipse(20, -138, 210, 42, 0, 0, Math.PI * 2); c.fill();
+        c.restore();
+        // pectoral fin
+        c.fillStyle = "#b96f28";
+        c.beginPath();
+        c.moveTo(-95, 55);
+        c.bezierCurveTo(-55, 118, 5, 138, 42, 128);
+        c.bezierCurveTo(12, 88, -38, 58, -95, 55);
+        c.closePath(); c.fill();
+        c.strokeStyle = "rgba(110,58,18,.6)"; c.lineWidth = 4; c.stroke();
+        // gill curve
+        c.strokeStyle = "rgba(110,58,18,.65)"; c.lineWidth = 6;
+        c.beginPath(); c.arc(-150, 0, 105, -Math.PI * 0.42, Math.PI * 0.42); c.stroke();
+        // eye
+        c.fillStyle = "#fff6e6";
+        c.beginPath(); c.arc(-205, -48, 27, 0, Math.PI * 2); c.fill();
+        c.fillStyle = "#2a1608";
+        c.beginPath(); c.arc(-208, -48, 14, 0, Math.PI * 2); c.fill();
+        c.fillStyle = "#fff";
+        c.beginPath(); c.arc(-213, -54, 5, 0, Math.PI * 2); c.fill();
+        // mouth
+        c.strokeStyle = "rgba(90,45,14,.85)"; c.lineWidth = 7; c.lineCap = "round";
+        c.beginPath(); c.arc(-268, 28, 26, Math.PI * 0.55, Math.PI * 1.25); c.stroke();
+        // cheek blush
+        c.fillStyle = "rgba(217,95,56,.35)";
+        c.beginPath(); c.ellipse(-185, 28, 30, 17, 0, 0, Math.PI * 2); c.fill();
+        c.restore();
+      }
+
+      // ---------- pipeline setup ----------
+      function sourceSize() {
+        if (sourceType === "demo") return { w: demoCanvas.width, h: demoCanvas.height };
+        return { w: video.videoWidth || 1280, h: video.videoHeight || 720 };
+      }
+      function disposePyr() {
+        if (!pyr) return;
+        var all = [].concat(pyr.G, pyr.Lap, pyr.Amp, pyr.R);
+        pyr.A.forEach(function (a) { if (a) all = all.concat(a); });
+        pyr.B.forEach(function (b) { if (b) all = all.concat(b); });
+        all.forEach(function (t) { gl.deleteTexture(t.tex); });
+        pyr = null;
+      }
+      function setupPipeline() {
+        var s = sourceSize();
+        var targetW = parseInt($("resSel").value, 10);
+        var W = targetW, H = Math.max(2, Math.round(targetW * s.h / s.w / 2) * 2);
+        canvas.width = W; canvas.height = H;
+        disposePyr();
+        var sizes = [], w = W, h = H;
+        for (var i = 0; i < LEVELS; i++) {
+          sizes.push({ w: w, h: h });
+          w = Math.max(1, Math.ceil(w / 2)); h = Math.max(1, Math.ceil(h / 2));
+        }
+        pyr = { W: W, H: H, sizes: sizes, G: [], Lap: [], Amp: [], R: [], A: [], B: [], stateIdx: 0 };
+        for (i = 0; i < LEVELS; i++) {
+          pyr.G.push(makeTex(sizes[i].w, sizes[i].h));
+          pyr.Lap.push(makeTex(sizes[i].w, sizes[i].h));
+          pyr.Amp.push(makeTex(sizes[i].w, sizes[i].h));
+          pyr.R.push(makeTex(sizes[i].w, sizes[i].h));
+          if (i > 0 && i < LEVELS - 1) {
+            pyr.A.push([makeTex(sizes[i].w, sizes[i].h), makeTex(sizes[i].w, sizes[i].h)]);
+            pyr.B.push([makeTex(sizes[i].w, sizes[i].h), makeTex(sizes[i].w, sizes[i].h)]);
+          } else { pyr.A.push(null); pyr.B.push(null); }
+        }
+        if (!srcTex) {
+          srcTex = gl.createTexture();
+          gl.bindTexture(gl.TEXTURE_2D, srcTex);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        }
+        srcW = 0; srcH = 0; // 次フレームで再アップロード
+        resetFilter(false);
+        $("resInfo").textContent = W + "×" + H + " で処理中" + (floatOK ? "" : "（互換モード）");
+      }
+      function resetFilter(announce) {
+        if (!pyr) return;
+        var v = ENC ? 0.5 : 0;
+        for (var i = 0; i < LEVELS; i++) {
+          if (pyr.A[i]) { clearTex(pyr.A[i][0], v); clearTex(pyr.A[i][1], v); clearTex(pyr.B[i][0], v); clearTex(pyr.B[i][1], v); }
+        }
+        pyr.stateIdx = 0;
+        resetAt = performance.now();
+        prewarmed = false;
+        if (announce) $("warmInfo").textContent = "フィルター安定中…";
+      }
+
+      function bandNorm(fl, fh) {
+        var f0 = Math.sqrt(fl * fh);
+        function lp(fc) { var x = f0 / fc, d = 1 + x * x; return { re: 1 / d, im: -x / d }; }
+        var a = lp(fh), b = lp(fl);
+        var mag = Math.hypot(a.re - b.re, a.im - b.im);
+        return Math.min(10, 1 / Math.max(mag, 1e-6));
+      }
+      function alphaForLevel(i) {
+        if (params.lambdaC <= 0) return params.alpha;
+        var lam = Math.hypot(pyr.W, pyr.H) / 3 / Math.pow(2, LEVELS - 1 - i);
+        return Math.max(0, Math.min(params.alpha, 2 * ((1 + params.alpha) * lam / params.lambdaC - 1)));
+      }
+
+      function uploadSource() {
+        var src = sourceType === "demo" ? demoCanvas : video;
+        var s = sourceSize();
+        gl.bindTexture(gl.TEXTURE_2D, srcTex);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+        if (s.w !== srcW || s.h !== srcH) {
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+          srcW = s.w; srcH = s.h;
+        } else {
+          gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, src);
+        }
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      }
+
+      function processFrame(dt) {
+        if (!pyr) return;
+        uploadSource();
+        var i;
+        // Gaussian pyramid
+        gl.useProgram(P_DOWN.prog);
+        gl.uniform1f(P_DOWN.u.uEnc, ENC);
+        gl.uniform1i(P_DOWN.u.t0, 0);
+        bindTex(0, srcTex);
+        gl.uniform2f(P_DOWN.u.uOff, 1 / srcW, 1 / srcH);
+        drawTo([pyr.G[0]]);
+        for (i = 1; i < LEVELS; i++) {
+          bindTex(0, pyr.G[i - 1].tex);
+          gl.uniform2f(P_DOWN.u.uOff, 1 / pyr.G[i - 1].w, 1 / pyr.G[i - 1].h);
+          drawTo([pyr.G[i]]);
+        }
+        // Laplacian pyramid
+        gl.useProgram(P_LAP.prog);
+        gl.uniform1f(P_LAP.u.uEnc, ENC);
+        gl.uniform1i(P_LAP.u.t0, 0); gl.uniform1i(P_LAP.u.t1, 1);
+        for (i = 0; i < LEVELS - 1; i++) {
+          bindTex(0, pyr.G[i].tex); bindTex(1, pyr.G[i + 1].tex);
+          drawTo([pyr.Lap[i]]);
+        }
+        // temporal bandpass + amplify (middle levels)
+        var aHigh = 1 - Math.exp(-2 * Math.PI * params.high * dt);
+        var aLow = 1 - Math.exp(-2 * Math.PI * params.low * dt);
+        var norm = bandNorm(params.low, params.high);
+        gl.useProgram(P_TEMP.prog);
+        gl.uniform1f(P_TEMP.u.uEnc, ENC);
+        gl.uniform1i(P_TEMP.u.tLap, 0); gl.uniform1i(P_TEMP.u.tA, 1); gl.uniform1i(P_TEMP.u.tB, 2);
+        gl.uniform1f(P_TEMP.u.aHigh, aHigh);
+        gl.uniform1f(P_TEMP.u.aLow, aLow);
+        gl.uniform1f(P_TEMP.u.uNorm, norm);
+        var cur = pyr.stateIdx, nxt = 1 - cur;
+        for (i = 1; i < LEVELS - 1; i++) {
+          bindTex(0, pyr.Lap[i].tex);
+          bindTex(1, pyr.A[i][cur].tex);
+          bindTex(2, pyr.B[i][cur].tex);
+          gl.uniform1f(P_TEMP.u.uAlpha, alphaForLevel(i));
+          drawTo([pyr.Amp[i], pyr.A[i][nxt], pyr.B[i][nxt]]);
+        }
+        pyr.stateIdx = nxt;
+        // reconstruct
+        gl.useProgram(P_RECON.prog);
+        gl.uniform1f(P_RECON.u.uEnc, ENC);
+        gl.uniform1i(P_RECON.u.tNext, 0); gl.uniform1i(P_RECON.u.tContrib, 1); gl.uniform1i(P_RECON.u.tLap, 2);
+        gl.uniform1f(P_RECON.u.uBandMode, view === "band" ? 1 : 0);
+        gl.uniform1f(P_RECON.u.uBase, 1);
+        gl.uniform1f(P_RECON.u.uIsAmp, 0);
+        bindTex(0, pyr.G[LEVELS - 1].tex); bindTex(1, pyr.Lap[LEVELS - 1].tex); bindTex(2, pyr.Lap[LEVELS - 1].tex);
+        drawTo([pyr.R[LEVELS - 1]]);
+        gl.uniform1f(P_RECON.u.uBase, 0);
+        for (i = LEVELS - 2; i >= 0; i--) {
+          var isAmp = i > 0;
+          bindTex(0, pyr.R[i + 1].tex);
+          bindTex(1, isAmp ? pyr.Amp[i].tex : pyr.Lap[i].tex);
+          bindTex(2, pyr.Lap[i].tex);
+          gl.uniform1f(P_RECON.u.uIsAmp, isAmp ? 1 : 0);
+          drawTo([pyr.R[i]]);
+        }
+        // display
+        gl.useProgram(P_DISP.prog);
+        gl.uniform1f(P_DISP.u.uEnc, ENC);
+        gl.uniform1i(P_DISP.u.tOut, 0); gl.uniform1i(P_DISP.u.tSrc, 1);
+        gl.uniform1f(P_DISP.u.uSplit, view === "compare" ? split : -1);
+        gl.uniform1f(P_DISP.u.uMirror, mirror ? 1 : 0);
+        bindTex(0, pyr.R[0].tex); bindTex(1, srcTex);
+        drawTo(null);
+      }
+
+      function warmupDemo() {
+        // デモは数秒分を先回しして鼓動が見える状態にする。
+        // 同期実行すると読み込みを塞ぐので、メインループで分割して消化する。
+        pendingWarmup = 120;
+        prewarmed = false;
+        $("warmInfo").textContent = "フィルター安定中…";
+      }
+
+      // ---------- main loop ----------
+      function loop(now) {
+        requestAnimationFrame(loop);
+        if (!lastT) lastT = now;
+        var dtRaw = (now - lastT) / 1000; lastT = now;
+        if (dtRaw <= 0 || dtRaw > 0.5) dtRaw = 1 / 30;
+        dtEMA += (Math.min(dtRaw, 0.1) - dtEMA) * 0.08;
+        fpsEMA += (1 / dtRaw - fpsEMA) * 0.05;
+
+        if (sourceType === "demo") {
+          var steps = 0;
+          while (pendingWarmup > 0 && steps < 6) {
+            demoPhase += 2 * Math.PI * demoFreq / 30;
+            drawTaiyaki(demoPhase);
+            processFrame(1 / 30);
+            pendingWarmup--; steps++;
+          }
+          if (pendingWarmup === 0 && !prewarmed) {
+            prewarmed = true;
+            $("warmInfo").textContent = "フィルター安定";
+          }
+          demoPhase += 2 * Math.PI * demoFreq * dtRaw;
+          drawTaiyaki(demoPhase);
+          processFrame(Math.min(dtRaw, 1 / 15));
+        } else {
+          if (video.readyState < 2) return;
+          if (video.currentTime === lastVideoTime) return; // 同じフレームは再処理しない
+          lastVideoTime = video.currentTime;
+          processFrame(Math.min(Math.max(dtEMA, 1 / 120), 1 / 10));
+        }
+        if ((loop.frame = (loop.frame || 0) + 1) % 20 === 0) {
+          $("fpsInfo").textContent = Math.round(fpsEMA) + " fps";
+          if (!prewarmed) {
+            var settle = Math.min(8, Math.max(0.8, 3 / (2 * Math.PI * params.low)));
+            var elapsed = (now - resetAt) / 1000;
+            $("warmInfo").textContent = elapsed < settle ? "フィルター安定中…（" + Math.ceil(settle - elapsed) + "秒）" : "フィルター安定";
+          }
+        }
+      }
+
+      // ---------- UI ----------
+      var presets = {
+        taiyaki: { alpha: 40, low: 0.8, high: 1.2, lambdaC: 160 },
+        pulse: { alpha: 60, low: 0.8, high: 1.8, lambdaC: 220 },
+        breath: { alpha: 20, low: 0.12, high: 0.5, lambdaC: 120 },
+        wild: { alpha: 85, low: 0.5, high: 2.5, lambdaC: 80 }
+      };
+      function syncParamUI() {
+        $("alpha").value = params.alpha;
+        $("lowHz").value = params.low;
+        $("highHz").value = params.high;
+        $("lambdaC").value = params.lambdaC;
+        $("alphaOut").textContent = params.alpha;
+        $("lowOut").textContent = params.low.toFixed(2) + " Hz";
+        $("highOut").textContent = params.high.toFixed(2) + " Hz";
+        $("lambdaOut").textContent = params.lambdaC;
+        var f0 = Math.sqrt(params.low * params.high);
+        $("centerHz").textContent = f0.toFixed(2) + " Hz";
+        $("bpm").textContent = Math.round(f0 * 60);
+        document.documentElement.style.setProperty("--beat", (1 / f0).toFixed(3) + "s");
+        $("tagRight").textContent = view === "band" ? "変化成分 ×" + params.alpha : "増幅 ×" + params.alpha;
+      }
+      function clearPresetActive() {
+        document.querySelectorAll("#presets .preset").forEach(function (b) { b.classList.remove("active"); });
+      }
+      document.querySelectorAll("#presets .preset").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var p = presets[btn.dataset.preset];
+          params = { alpha: p.alpha, low: p.low, high: p.high, lambdaC: p.lambdaC };
+          clearPresetActive(); btn.classList.add("active");
+          syncParamUI();
+        });
+      });
+      $("alpha").addEventListener("input", function (e) { params.alpha = +e.target.value; clearPresetActive(); syncParamUI(); });
+      $("lowHz").addEventListener("input", function (e) {
+        params.low = Math.min(+e.target.value, params.high - 0.05);
+        clearPresetActive(); syncParamUI();
+      });
+      $("highHz").addEventListener("input", function (e) {
+        params.high = Math.max(+e.target.value, params.low + 0.05);
+        clearPresetActive(); syncParamUI();
+      });
+      $("lambdaC").addEventListener("input", function (e) { params.lambdaC = +e.target.value; clearPresetActive(); syncParamUI(); });
+      $("demoFreq").addEventListener("input", function (e) {
+        demoFreq = +e.target.value;
+        $("demoFreqOut").textContent = demoFreq.toFixed(2) + " Hz";
+      });
+
+      document.querySelectorAll("[data-view]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          view = btn.dataset.view;
+          document.querySelectorAll("[data-view]").forEach(function (b) { b.classList.toggle("active", b === btn); });
+          var compare = view === "compare";
+          divider.classList.toggle("hidden", !compare);
+          $("tagLeft").classList.toggle("hidden", !compare);
+          $("tagRight").classList.toggle("hidden", view === "filter");
+          $("tagLeft").textContent = "原映像";
+          syncParamUI();
+          if (sourceType === "demo") { drawTaiyaki(demoPhase); processFrame(1 / 30); }
+        });
+      });
+      $("mirror").addEventListener("change", function (e) { mirror = e.target.checked; });
+      $("resSel").addEventListener("change", function () {
+        setupPipeline();
+        if (sourceType === "demo") warmupDemo();
+      });
+      $("resetBtn").addEventListener("click", function () {
+        resetFilter(true);
+        if (sourceType === "demo") warmupDemo();
+      });
+
+      // divider drag
+      var dragging = false;
+      function setSplitFromEvent(e) {
+        var r = stage.getBoundingClientRect();
+        split = Math.min(0.98, Math.max(0.02, (e.clientX - r.left) / r.width));
+        divider.style.left = (split * 100) + "%";
+      }
+      stage.addEventListener("pointerdown", function (e) {
+        if (view !== "compare") return;
+        dragging = true; stage.setPointerCapture(e.pointerId); setSplitFromEvent(e);
+      });
+      stage.addEventListener("pointermove", function (e) { if (dragging) setSplitFromEvent(e); });
+      stage.addEventListener("pointerup", function () { dragging = false; });
+      stage.addEventListener("pointercancel", function () { dragging = false; });
+
+      // ---------- sources ----------
+      function stopStream() {
+        if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
+      }
+      function setSourceUI(name) {
+        $("sourceName").textContent = name;
+        $("demoFreqWrap").classList.toggle("hidden", sourceType !== "demo");
+        $("flipBtn").disabled = sourceType !== "camera";
+        $("camBtn").textContent = sourceType === "camera" ? "カメラを停止" : "カメラを開始";
+        $("errInfo").textContent = "";
+      }
+      function toDemo() {
+        stopStream();
+        video.pause(); video.removeAttribute("src"); video.srcObject = null;
+        sourceType = "demo";
+        setupPipeline(); warmupDemo(); setSourceUI("デモたい焼き");
+      }
+      $("demoBtn").addEventListener("click", toDemo);
+
+      $("camBtn").addEventListener("click", function () {
+        if (sourceType === "camera") { toDemo(); return; }
+        startCamera();
+      });
+      $("flipBtn").addEventListener("click", function () {
+        facing = facing === "environment" ? "user" : "environment";
+        mirror = facing === "user";
+        $("mirror").checked = mirror;
+        startCamera();
+      });
+      function startCamera() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          $("errInfo").textContent = "この環境ではカメラAPIが使えません。動画ファイルかデモをお試しください。";
+          return;
+        }
+        stopStream();
+        navigator.mediaDevices.getUserMedia({
+          video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false
+        }).then(function (s) {
+          stream = s;
+          video.srcObject = s; video.removeAttribute("src"); video.loop = false;
+          return video.play();
+        }).then(function () {
+          sourceType = "camera"; lastVideoTime = -1;
+          setupPipeline(); setSourceUI(facing === "user" ? "カメラ（前面）" : "カメラ（背面）");
+        }).catch(function (err) {
+          $("errInfo").textContent = "カメラを開始できませんでした（" + (err && err.name ? err.name : err) + "）。許可を確認するか、動画ファイルをお試しください。";
+        });
+      }
+
+      $("fileBtn").addEventListener("click", function () { $("fileInput").click(); });
+      $("fileInput").addEventListener("change", function (e) {
+        var file = e.target.files && e.target.files[0];
+        if (!file) return;
+        stopStream();
+        if (fileURL) URL.revokeObjectURL(fileURL);
+        fileURL = URL.createObjectURL(file);
+        video.srcObject = null; video.src = fileURL; video.loop = true;
+        video.play().then(function () {
+          sourceType = "file"; lastVideoTime = -1;
+          setupPipeline(); setSourceUI("動画: " + file.name);
+        }).catch(function (err) {
+          $("errInfo").textContent = "動画を再生できませんでした（" + (err && err.name ? err.name : err) + "）。";
+        });
+        e.target.value = "";
+      });
+
+      // ---------- snapshot / recording ----------
+      $("snapBtn").addEventListener("click", function () {
+        canvas.toBlob(function (blob) {
+          if (!blob) return;
+          var a = document.createElement("a");
+          a.href = URL.createObjectURL(blob);
+          a.download = "taiyaki-filter.png";
+          a.click();
+          setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+        }, "image/png");
+      });
+      var recorder = null, recChunks = [];
+      $("recBtn").addEventListener("click", function () {
+        if (recorder && recorder.state === "recording") { recorder.stop(); return; }
+        if (!canvas.captureStream || typeof MediaRecorder === "undefined") {
+          $("errInfo").textContent = "この環境では録画に対応していません。";
+          return;
+        }
+        var mime = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm", ""].filter(function (m) {
+          return m === "" || MediaRecorder.isTypeSupported(m);
+        })[0];
+        recorder = new MediaRecorder(canvas.captureStream(30), mime ? { mimeType: mime } : undefined);
+        recChunks = [];
+        recorder.ondataavailable = function (e) { if (e.data.size) recChunks.push(e.data); };
+        recorder.onstop = function () {
+          var blob = new Blob(recChunks, { type: recorder.mimeType || "video/webm" });
+          var link = $("recLink");
+          link.href = URL.createObjectURL(blob);
+          link.classList.remove("hidden");
+          $("recBtn").textContent = "録画を開始";
+          $("recBtn").classList.remove("recording");
+        };
+        recorder.start();
+        $("recBtn").textContent = "録画を停止";
+        $("recBtn").classList.add("recording");
+        $("recLink").classList.add("hidden");
+      });
+
+      // ---------- init ----------
+      syncParamUI();
+      setupPipeline();
+      warmupDemo();
+      setSourceUI("デモたい焼き");
+      requestAnimationFrame(loop);
+    })();
+    </script>
+  </body>
+</html>
